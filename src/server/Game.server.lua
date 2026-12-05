@@ -140,6 +140,97 @@ folder.Name = "PlayerPlots"
 folder.Parent = workspace
 for i = 1, Config.PlotCount do makePlot(i) end
 
+local function createBeachAccessPaths()
+    for i = 1, Config.PlotCount do
+        local origin = plotModels[i].Origin
+        local path = makePart(folder, "BeachAccessPath_" .. i, Vector3.new(12, 0.35, 52), origin + Vector3.new(0, 1.25, 112), Color3.fromRGB(207, 190, 157), Enum.Material.Sand)
+        path.CanCollide = true
+    end
+end
+
+local function createCommunityResort()
+    local resort = Instance.new("Folder")
+    resort.Name = "CommunityBeachResort"
+    resort.Parent = workspace
+
+    local centerX = ((Config.PlotCount - 1) * Config.PlotSpacing) / 2
+    local function part(name, size, offset, color, material)
+        return makePart(resort, name, size, Vector3.new(centerX + offset.X, offset.Y, offset.Z), color, material)
+    end
+
+    -- A continuous public boardwalk follows the shoreline behind the private beaches.
+    part("CoastalBoardwalk", Vector3.new(Config.PlotCount * Config.PlotSpacing + 20, 1.5, 18), Vector3.new(0, 1.4, 148), Color3.fromRGB(151, 108, 73), Enum.Material.WoodPlanks)
+    for side = -1, 1, 2 do
+        part("BoardwalkRail", Vector3.new(Config.PlotCount * Config.PlotSpacing + 20, 3, 1), Vector3.new(0, 3.5, 138 + side * 9), Color3.fromRGB(105, 75, 55), Enum.Material.Wood)
+    end
+
+    -- Pier extends into the ocean with lamps and seating.
+    part("PierDeck", Vector3.new(24, 1.5, 70), Vector3.new(0, 1.5, 195), Color3.fromRGB(143, 101, 69), Enum.Material.WoodPlanks)
+    for _, x in ipairs({-10, 10}) do
+        for _, z in ipairs({168, 190, 212, 234}) do
+            part("PierPost", Vector3.new(2, 9, 2), Vector3.new(x, -2, z), Color3.fromRGB(91, 70, 54), Enum.Material.Wood)
+        end
+    end
+    for _, z in ipairs({170, 220}) do
+        for _, x in ipairs({-9, 9}) do
+            local lamp = part("PierLamp", Vector3.new(2, 8, 2), Vector3.new(x, 6, z), Color3.fromRGB(70, 65, 54), Enum.Material.Metal)
+            local light = Instance.new("PointLight")
+            light.Color = Color3.fromRGB(255, 220, 155)
+            light.Brightness = 1.4
+            light.Range = 22
+            light.Parent = lamp
+        end
+    end
+
+    -- Public beach club pavilion.
+    part("BeachClubDeck", Vector3.new(76, 1.5, 46), Vector3.new(0, 1.3, 88), Color3.fromRGB(225, 213, 186), Enum.Material.WoodPlanks)
+    part("BeachClubBackWall", Vector3.new(68, 18, 2), Vector3.new(0, 11, 68), Color3.fromRGB(246, 239, 222))
+    part("BeachClubLeftWall", Vector3.new(2, 18, 38), Vector3.new(-34, 11, 88), Color3.fromRGB(246, 239, 222))
+    part("BeachClubRightWall", Vector3.new(2, 18, 38), Vector3.new(34, 11, 88), Color3.fromRGB(246, 239, 222))
+    part("BeachClubRoof", Vector3.new(82, 2, 50), Vector3.new(0, 21, 88), Color3.fromRGB(43, 64, 78), Enum.Material.Slate)
+    part("DJStage", Vector3.new(20, 3, 10), Vector3.new(0, 3.5, 77), Color3.fromRGB(54, 50, 88), Enum.Material.Metal)
+    local sign = part("BeachClubSign", Vector3.new(30, 7, 1), Vector3.new(0, 15, 66), Color3.fromRGB(31, 53, 69), Enum.Material.SmoothPlastic)
+    local signGui = Instance.new("BillboardGui")
+    signGui.Size = UDim2.fromOffset(280, 70)
+    signGui.AlwaysOnTop = true
+    signGui.Parent = sign
+    local signText = Instance.new("TextLabel")
+    signText.Size = UDim2.fromScale(1, 1)
+    signText.BackgroundTransparency = 1
+    signText.Text = "PARTY MANIA BEACH CLUB"
+    signText.TextColor3 = Color3.fromRGB(255, 218, 145)
+    signText.Font = Enum.Font.GothamBold
+    signText.TextScaled = true
+    signText.Parent = signGui
+
+    -- Public resort pool with a shallow deck, water surface, and loungers.
+    part("CommunityPoolRim", Vector3.new(58, 2, 34), Vector3.new(0, 2, 116), Color3.fromRGB(238, 238, 224), Enum.Material.Concrete)
+    local poolWater = part("CommunityPoolWater", Vector3.new(52, 1, 28), Vector3.new(0, 2.8, 116), Color3.fromRGB(64, 190, 220), Enum.Material.Glass)
+    poolWater.Transparency = 0.25
+    poolWater.CanCollide = false
+    for _, x in ipairs({-38, 38}) do
+        for _, z in ipairs({104, 128}) do
+            local lounger = part("PoolLounger", Vector3.new(7, 2, 3), Vector3.new(x, 2.2, z), Color3.fromRGB(247, 239, 218), Enum.Material.SmoothPlastic)
+            lounger.Orientation = Vector3.new(0, x < 0 and 20 or -20, 0)
+        end
+    end
+
+    -- Decorative palms and a public dance floor make the resort a recognizable meeting point.
+    for _, x in ipairs({-52, 52}) do
+        part("ResortPalmTrunk", Vector3.new(3, 17, 3), Vector3.new(x, 9, 105), Color3.fromRGB(126, 91, 57), Enum.Material.Wood)
+        for leaf = 1, 5 do
+            local angle = leaf * math.pi * 2 / 5
+            local frond = part("ResortPalmLeaf", Vector3.new(3, 2, 14), Vector3.new(x + math.cos(angle) * 6, 17, 105 + math.sin(angle) * 6), Color3.fromRGB(55, 143, 76), Enum.Material.Grass)
+            frond.Orientation = Vector3.new(0, math.deg(angle), -12)
+        end
+    end
+    local dance = part("PublicDanceFloor", Vector3.new(28, 1, 22), Vector3.new(0, 2.2, 57), Color3.fromRGB(93, 76, 155), Enum.Material.Neon)
+    dance.Transparency = 0.12
+end
+
+createBeachAccessPaths()
+createCommunityResort()
+
 local function assignPlot(player)
     for index, info in ipairs(plotModels) do
         if not playerPlots[index] then
