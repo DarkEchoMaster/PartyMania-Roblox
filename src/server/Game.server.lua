@@ -20,11 +20,15 @@ local placeItem = remote("RemoteEvent", "PlaceItem")
 local partyAction = remote("RemoteEvent", "PartyAction")
 local notify = remote("RemoteEvent", "Notify")
 local getState = remote("RemoteFunction", "GetState")
+local purchaseItem = remote("RemoteEvent", "PurchaseItem")
+local claimDaily = remote("RemoteEvent", "ClaimDaily")
+local beachActivity = remote("RemoteEvent", "BeachActivity")
 
 local playerData = {}
 local playerPlots = {}
 local plotModels = {}
 local partyActive = {}
+local activityCooldown = {}
 
 local function makePart(parent, name, size, position, color, material, anchored)
     local part = Instance.new("Part")
@@ -244,12 +248,14 @@ local function assignPlot(player)
 end
 
 local function loadData(player)
-    local data = { Coins = Config.StartingCoins, Popularity = 0, Placed = {} }
+    local data = { Coins = Config.StartingCoins, Popularity = 0, Placed = {}, Inventory = {}, LastDaily = 0 }
     local ok, saved = pcall(function() return store:GetAsync("u_" .. player.UserId) end)
     if ok and type(saved) == "table" then
         data.Coins = tonumber(saved.Coins) or Config.StartingCoins
         data.Popularity = tonumber(saved.Popularity) or 0
         data.Placed = type(saved.Placed) == "table" and saved.Placed or {}
+        data.Inventory = type(saved.Inventory) == "table" and saved.Inventory or {}
+        data.LastDaily = tonumber(saved.LastDaily) or 0
     end
     playerData[player.UserId] = data
     local leaderstats = Instance.new("Folder")
@@ -341,6 +347,67 @@ placeItem.OnServerEvent:Connect(function(player, itemName, position, rotation)
     table.insert(data.Placed, { Name = itemName, X = relative.X, Y = relative.Y, Z = relative.Z, Rotation = rotation or 0 })
 end)
 
+
+purchaseItem.OnServerEvent:Connect(function(player, itemName)
+    local item = Config.ShopItems[itemName]
+    local data = playerData[player.UserId]
+    local stats = player:FindFirstChild("leaderstats")
+    if not item or not data or not stats then return end
+    data.Inventory = data.Inventory or {}
+    local owned = data.Inventory[itemName] or 0
+    local isConsumable = item.Category == "Drinks" or item.Category == "Food" or item.Category == "Parties"
+    if not isConsumable and owned > 0 then
+        notify:FireClient(player, "You already own " .. itemName .. ".")
+        return
+    end
+    if stats.Coins.Value < item.Cost then
+        notify:FireClient(player, "You need " .. (item.Cost - stats.Coins.Value) .. " more coins.")
+        return
+    end
+    stats.Coins.Value -= item.Cost
+    data.Inventory[itemName] = owned + 1
+    notify:FireClient(player, "Purchased " .. itemName .. "! It is now in your inventory.")
+end)
+
+claimDaily.OnServerEvent:Connect(function(player)
+    local data = playerData[player.UserId]
+    local stats = player:FindFirstChild("leaderstats")
+    if not data or not stats then return end
+    local day = math.floor(os.time() / 86400)
+    if data.LastDaily == day then
+        notify:FireClient(player, "Your daily bonus has already been claimed.")
+        return
+    end
+    data.LastDaily = day
+    stats.Coins.Value += 250
+    notify:FireClient(player, "Daily bonus claimed: +250 coins!")
+end)
+
+beachActivity.OnServerEvent:Connect(function(player, activityName)
+    local allowed = { BeachWalk = true, ShellHunt = true, BeachCleanup = true }
+    if not allowed[activityName] then return end
+    local now = os.clock()
+    local previous = activityCooldown[player.UserId] or 0
+    if now - previous < 60 then
+        notify:FireClient(player, "Try another beach activity in a little while.")
+        return
+    end
+    local origin = getPlotOrigin(player)
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not origin or not root or (root.Position - (origin + Vector3.new(0, 0, 110))).Magnitude > 190 then
+        notify:FireClient(player, "Head to the beach to complete an activity.")
+        return
+    end
+    activityCooldown[player.UserId] = now
+    local reward = activityName == "BeachCleanup" and 300 or (activityName == "ShellHunt" and 200 or 100)
+    local stats = player:FindFirstChild("leaderstats")
+    if stats then
+        stats.Coins.Value += reward
+        notify:FireClient(player, activityName .. " complete! +" .. reward .. " coins.")
+    end
+end)
+
 partyAction.OnServerEvent:Connect(function(player, action)
     if action ~= "StartParty" or partyActive[player.UserId] then return end
     local origin = getPlotOrigin(player)
@@ -363,7 +430,7 @@ end)
 
 getState.OnServerInvoke = function(player)
     local data = playerData[player.UserId] or {}
-    return { Coins = data.Coins or Config.StartingCoins, Popularity = data.Popularity or 0, PlotIndex = player:GetAttribute("PlotIndex") }
+    return { Coins = data.Coins or Config.StartingCoins, Popularity = data.Popularity or 0, PlotIndex = player:GetAttribute("PlotIndex"), Inventory = data.Inventory or {}, ShopItems = Config.ShopItems }
 end
 
 Players.PlayerAdded:Connect(function(player)
@@ -392,6 +459,7 @@ Players.PlayerRemoving:Connect(function(player)
         end
     end
     partyActive[player.UserId] = nil
+    activityCooldown[player.UserId] = nil
     playerData[player.UserId] = nil
 end)
 
