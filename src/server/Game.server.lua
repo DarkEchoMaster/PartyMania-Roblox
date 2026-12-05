@@ -637,6 +637,11 @@ purchaseItem.OnServerEvent:Connect(function(player, itemName)
         notify:FireClient(player, "You already own " .. itemName .. ".")
         return
     end
+    local homeTiers = { LuxuryVilla = 2, BeachfrontMansion = 3, MegaMansion = 4 }
+    if homeTiers[itemName] and homeTiers[itemName] <= (data.HomeTier or 1) then
+        notify:FireClient(player, "Your current home is already this tier or better.")
+        return
+    end
     if stats.Coins.Value < item.Cost then
         notify:FireClient(player, "You need " .. (item.Cost - stats.Coins.Value) .. " more coins.")
         return
