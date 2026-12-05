@@ -28,6 +28,7 @@ Config.BuildItems = {
 }
 
 Config.ShopItems = {
+    Convertible = { Cost = 8500, Category = "Vehicles", Description = "Your own coastal cruiser car" },
     JetSki = { Cost = 2500, Category = "Vehicles", Description = "Personal jet ski" },
     Speedboat = { Cost = 12000, Category = "Vehicles", Description = "Fast coastal speedboat" },
     Sailboat = { Cost = 28000, Category = "Vehicles", Description = "Relaxing sailing boat" },
