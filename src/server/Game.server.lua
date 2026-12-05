@@ -381,15 +381,18 @@ local function buildOwnedVehicle(player, vehicleName)
     local origin=getPlotOrigin(player)
     local data=playerData[player.UserId]
     if not origin or not data or (data.Inventory[vehicleName] or 0)<1 then notify:FireClient(player,"You need to own this vehicle first."); return end
-    local kinds={JetSki="JetSki",Speedboat="Boat",Sailboat="Boat",PartyCatamaran="Boat",LuxuryYacht="Yacht",SuperYacht="Yacht"}
+    local kinds={Convertible="Car",JetSki="JetSki",Speedboat="Boat",Sailboat="Boat",PartyCatamaran="Boat",LuxuryYacht="Yacht",SuperYacht="Yacht"}
     local kind=kinds[vehicleName]
     if not kind then return end
     if activeVehicles[player.UserId] then activeVehicles[player.UserId]:Destroy() end
     local model=Instance.new("Model"); model.Name="Owned_"..vehicleName; model:SetAttribute("OwnerUserId",player.UserId); model.Parent=workspace
     local size=kind=="JetSki" and Vector3.new(4,1.5,8) or Vector3.new(10,2,kind=="Yacht" and 28 or 18)
-    local root=vehiclePart(model,"Chassis",size,CFrame.new(),kind=="JetSki" and Color3.fromRGB(245,125,55) or Color3.fromRGB(35,105,145),Enum.Material.Metal)
+    local root=vehiclePart(model,"Chassis",size,CFrame.new(),kind=="Car" and Color3.fromRGB(65,115,180) or (kind=="JetSki" and Color3.fromRGB(245,125,55) or Color3.fromRGB(35,105,145)),Enum.Material.Metal)
     model.PrimaryPart=root
-    if kind=="JetSki" then
+    if kind=="Car" then
+        vehiclePart(model,"Cabin",Vector3.new(6,3,6),CFrame.new(0,2.2,-1),Color3.fromRGB(130,194,210),Enum.Material.Glass)
+        for _,x in ipairs({-4.2,4.2}) do for _,z in ipairs({-4,4}) do vehiclePart(model,"Wheel",Vector3.new(1.2,2.8,2.8),CFrame.new(x,-1,z),Color3.fromRGB(30,32,35),Enum.Material.Rubber,Enum.PartType.Cylinder) end end
+    elseif kind=="JetSki" then
         vehiclePart(model,"SeatBack",Vector3.new(2,1.5,2),CFrame.new(0,1.2,1),Color3.fromRGB(35,39,45),Enum.Material.Leather)
         vehiclePart(model,"Handlebars",Vector3.new(3,0.25,0.25),CFrame.new(0,1.5,-2),Color3.fromRGB(40,43,48),Enum.Material.Metal)
     else
@@ -398,7 +401,7 @@ local function buildOwnedVehicle(player, vehicleName)
     end
     local seat=Instance.new("VehicleSeat"); seat.Name="DriverSeat"; seat.Size=Vector3.new(2,1,2); seat.CFrame=CFrame.new(0,2.2,0); seat.Anchored=true; seat.CanCollide=false; seat.Parent=model
     local weld=Instance.new("WeldConstraint"); weld.Part0=root; weld.Part1=seat; weld.Parent=seat
-    local spawn=kind=="JetSki" and origin+Vector3.new(0,2,190) or origin+Vector3.new(0,2,190)
+    local spawn=kind=="Car" and origin+Vector3.new(0,4,57) or origin+Vector3.new(0,2,190)
     model:PivotTo(CFrame.new(spawn)); activeVehicles[player.UserId]=model
     task.spawn(function()
         while model.Parent and activeVehicles[player.UserId]==model do
@@ -407,7 +410,7 @@ local function buildOwnedVehicle(player, vehicleName)
                 local driver=humanoid.Parent and Players:GetPlayerFromCharacter(humanoid.Parent)
                 if driver~=player then humanoid.Sit=false
                 else
-                    local speed=kind=="JetSki" and 1.05 or 0.72
+                    local speed=kind=="Car" and 0.95 or (kind=="JetSki" and 1.05 or 0.72)
                     local pivot=model:GetPivot()
                     local yaw=-seat.SteerFloat*0.035
                     local moved=pivot*CFrame.Angles(0,yaw,0)*CFrame.new(0,0,-seat.ThrottleFloat*speed)
@@ -571,16 +574,22 @@ local function spawnGuest(player, index)
     if not ok or not rig then return end
     rig.Name = "PartyGuest_" .. index
     rig.Parent = guests
-    rig:PivotTo(CFrame.new(origin + Vector3.new(math.random(-24, 24), 5, math.random(-38, 22))))
+    rig:PivotTo(CFrame.new(origin + Vector3.new(index % 2 == 0 and -8 or 8, 5, 72)))
     local humanoid = rig:FindFirstChildOfClass("Humanoid")
     task.spawn(function()
+        local socialSpots = { Vector3.new(-18,4,-20), Vector3.new(18,4,-18), Vector3.new(0,4,8), Vector3.new(-12,4,18), Vector3.new(12,4,18) }
+        humanoid:MoveTo(origin + Vector3.new(math.random(-12,12),4,18))
+        task.wait(2)
         while partyActive[player.UserId] and rig.Parent and humanoid and humanoid.Health > 0 do
-            local target = origin + Vector3.new(math.random(-28, 28), 4, math.random(-40, 28))
-            humanoid:MoveTo(target)
-            if math.random() < 0.5 then
-                pcall(function() humanoid:PlayEmote("dance") end)
-            end
-            task.wait(math.random(5, 10))
+            local spot = socialSpots[math.random(1,#socialSpots)]
+            humanoid:MoveTo(origin + spot)
+            task.wait(math.random(3,5))
+            if math.random() < 0.65 then pcall(function() humanoid:PlayEmote("dance") end) end
+            task.wait(math.random(3,6))
+        end
+        if rig.Parent and humanoid and humanoid.Health > 0 then
+            humanoid:MoveTo(origin + Vector3.new(0,4,72))
+            task.wait(3)
         end
         if rig.Parent then rig:Destroy() end
     end)
