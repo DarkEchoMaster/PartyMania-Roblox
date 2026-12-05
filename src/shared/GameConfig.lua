@@ -8,6 +8,13 @@ Config.PartyDuration = 180
 Config.MaxPartyGuests = 8
 Config.BuildGrid = 2
 
+Config.AITraffic = {
+    CarsPerParty = 2,
+    CarSpeed = 38,
+    BoatSpeed = 30,
+    JetSkiSpeed = 48,
+}
+
 Config.BuildItems = {
     Sofa = { Cost = 120, Size = Vector3.new(12, 5, 5), Color = Color3.fromRGB(93, 118, 151), Category = "Furniture" },
     Bed = { Cost = 180, Size = Vector3.new(12, 3, 18), Color = Color3.fromRGB(180, 190, 205), Category = "Furniture" },
