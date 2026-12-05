@@ -151,8 +151,6 @@ local function refreshShop()
         button.TextSize = 12
         button.MouseButton1Click:Connect(function()
             if oneTime and owned > 0 then
-                toast.Text = name .. " is already in your inventory."
-                toast.Visible = true
                 return
             end
             purchaseItem:FireServer(name)
