@@ -1,0 +1,35 @@
+# PARTY MANIA
+
+A multiplayer Roblox home-design and party-hosting game.
+
+## First playable foundation
+- Eight neighborhood plots with starter homes.
+- Player plot assignment and spawn placement.
+- Home furnishing placement with server-side plot bounds and coin checks.
+- Furniture, decor, party equipment, pools, and hot tubs.
+- Party start flow with autonomous AI guests that wander around the property and sometimes dance.
+- Coins and popularity leaderstats.
+- DataStore persistence for player currency, popularity, and placed-item records.
+
+## Project structure
+- `src/shared/GameConfig.lua` — economy, plot settings, and build catalog.
+- `src/server/Game.server.lua` — plots, homes, placement validation, parties, guests, and persistence.
+- `src/client/Interface.client.lua` — build menu, placement controls, party button, and notifications.
+- `default.project.json` — Rojo mapping.
+
+## Build
+Install Rojo 7.4.4 and run:
+```sh
+mkdir -p build
+rojo build -o build/PartyMania.rbxlx
+```
+
+Open `build/PartyMania.rbxlx` in Roblox Studio.
+
+## Studio setup
+1. Publish the experience under your Roblox account.
+2. Enable Game Settings → Security → Enable Studio Access to API Services for DataStore testing.
+3. Use Test → Start with at least two players to test plot assignment and multiplayer parties.
+
+## Prototype notes
+This is an initial code foundation. The placement interface currently uses mouse targeting and needs a mobile touch placement pass. Saved placed-item records are loaded as player data but restoration into the world is a next implementation step. The game has not yet been runtime-tested or published.
