@@ -56,6 +56,57 @@ local function createStarterHouse(plot, origin)
     makePart(house, "WindowRight", Vector3.new(9, 8, 1), origin + Vector3.new(16, 14, -0.2), Color3.fromRGB(104, 191, 218), Enum.Material.Glass)
 end
 
+local function createCoastalScenery(parent, origin, index)
+    local rng = Random.new(9000 + index)
+
+    -- Sandy shoreline directly beyond each player's lawn.
+    makePart(parent, "BeachSand", Vector3.new(Config.PlotSpacing, 2, 62), origin + Vector3.new(0, 0.2, 105), Color3.fromRGB(226, 202, 151), Enum.Material.Sand)
+    makePart(parent, "WetShoreline", Vector3.new(Config.PlotSpacing, 0.5, 12), origin + Vector3.new(0, 1.1, 137), Color3.fromRGB(196, 187, 145), Enum.Material.Sand)
+
+    -- Shallow turquoise water and deeper blue ocean beyond the beach.
+    local water = makePart(parent, "CoastalWater", Vector3.new(Config.PlotSpacing + 24, 2, 180), origin + Vector3.new(0, -1.4, 232), Color3.fromRGB(45, 174, 205), Enum.Material.Glass)
+    water.Transparency = 0.28
+    water.CanCollide = false
+    local deepWater = makePart(parent, "DeepOcean", Vector3.new(Config.PlotSpacing + 24, 4, 220), origin + Vector3.new(0, -4, 422), Color3.fromRGB(28, 105, 155), Enum.Material.Glass)
+    deepWater.Transparency = 0.18
+    deepWater.CanCollide = false
+
+    -- Long grassy headland and layered cliff wall behind the homes.
+    makePart(parent, "CliffBase", Vector3.new(Config.PlotSpacing + 8, 30, 18), origin + Vector3.new(0, 14, -91), Color3.fromRGB(111, 104, 87), Enum.Material.Rock)
+    makePart(parent, "CliffGrassTop", Vector3.new(Config.PlotSpacing + 12, 5, 24), origin + Vector3.new(0, 31, -94), Color3.fromRGB(88, 145, 83), Enum.Material.Grass)
+    for side = -1, 1, 2 do
+        local x = side * 76
+        makePart(parent, "GrasslandRise", Vector3.new(28, 12, 64), origin + Vector3.new(x, 5, -20), Color3.fromRGB(92, 157, 91), Enum.Material.Grass)
+        makePart(parent, "CliffFace", Vector3.new(24, 20, 18), origin + Vector3.new(x, 11, -70), Color3.fromRGB(125, 116, 96), Enum.Material.Rock)
+    end
+
+    -- Chunky rock outcrops and palms give the coast a playful Roblox look.
+    for i = 1, 7 do
+        local x = rng:NextNumber(-82, 82)
+        local z = rng:NextNumber(78, 126)
+        local rock = makePart(parent, "BeachRock", Vector3.new(rng:NextInteger(4, 9), rng:NextInteger(3, 7), rng:NextInteger(4, 8)), origin + Vector3.new(x, 2, z), Color3.fromRGB(124, 127, 116), Enum.Material.Rock)
+        rock.Orientation = Vector3.new(0, rng:NextInteger(0, 180), rng:NextInteger(-8, 8))
+    end
+
+    for _, x in ipairs({-64, 64}) do
+        local z = 88 + rng:NextInteger(0, 24)
+        makePart(parent, "PalmTrunk", Vector3.new(3, 18, 3), origin + Vector3.new(x, 10, z), Color3.fromRGB(126, 91, 57), Enum.Material.Wood)
+        for leaf = 1, 5 do
+            local angle = (leaf / 5) * math.pi * 2
+            local frond = makePart(parent, "PalmFrond", Vector3.new(3, 2, 15), origin + Vector3.new(x + math.cos(angle) * 6, 19, z + math.sin(angle) * 6), Color3.fromRGB(55, 143, 76), Enum.Material.Grass)
+            frond.Orientation = Vector3.new(0, math.deg(angle), -12)
+        end
+    end
+
+    -- Small grassy mounds soften the transition from plots to the cliff.
+    for i = 1, 5 do
+        local x = rng:NextNumber(-70, 70)
+        local z = rng:NextNumber(-82, -58)
+        local mound = makePart(parent, "GrassMound", Vector3.new(rng:NextInteger(12, 24), rng:NextInteger(4, 8), rng:NextInteger(12, 22)), origin + Vector3.new(x, 3, z), Color3.fromRGB(91, 151, 85), Enum.Material.Grass)
+        mound.Orientation = Vector3.new(0, rng:NextInteger(0, 180), 0)
+    end
+end
+
 local function makePlot(index)
     local origin = Vector3.new((index - 1) * Config.PlotSpacing, 0, 0)
     local model = Instance.new("Model")
@@ -63,6 +114,7 @@ local function makePlot(index)
     model:SetAttribute("PlotIndex", index)
     model.Parent = workspace:FindFirstChild("PlayerPlots") or workspace
     makePart(model, "Ground", Config.PlotSize, origin + Vector3.new(0, 0, 0), Color3.fromRGB(83, 155, 102), Enum.Material.Grass)
+    createCoastalScenery(model, origin, index)
     makePart(model, "Driveway", Vector3.new(30, 0.4, 24), origin + Vector3.new(0, 1.2, 57), Color3.fromRGB(105, 108, 112), Enum.Material.Concrete)
     createStarterHouse(model, origin)
     local sign = makePart(model, "PlotSign", Vector3.new(16, 8, 1), origin + Vector3.new(0, 7, 70), Color3.fromRGB(32, 43, 62))
