@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local PathfindingService = game:GetService("PathfindingService")
+local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
 
 local store = DataStoreService:GetDataStore("PartyMania_PlayerData_v1")
@@ -23,12 +24,16 @@ local getState = remote("RemoteFunction", "GetState")
 local purchaseItem = remote("RemoteEvent", "PurchaseItem")
 local claimDaily = remote("RemoteEvent", "ClaimDaily")
 local beachActivity = remote("RemoteEvent", "BeachActivity")
+local spawnVehicle = remote("RemoteEvent", "SpawnVehicle")
+local summonPet = remote("RemoteEvent", "SummonPet")
 
 local playerData = {}
 local playerPlots = {}
 local plotModels = {}
 local partyActive = {}
 local activityCooldown = {}
+local activeVehicles = {}
+local activePets = {}
 
 local function makePart(parent, name, size, position, color, material, anchored)
     local part = Instance.new("Part")
@@ -44,20 +49,49 @@ local function makePart(parent, name, size, position, color, material, anchored)
     return part
 end
 
-local function createStarterHouse(plot, origin)
+local function createStarterHouse(plot, origin, tier)
+    local styles = {
+        [1] = {Name="StarterHome", Width=52, Depth=42, Height=18, Wall=Color3.fromRGB(238,238,232), Roof=Color3.fromRGB(48,57,76)},
+        [2] = {Name="LuxuryVilla", Width=62, Depth=48, Height=22, Wall=Color3.fromRGB(235,225,205), Roof=Color3.fromRGB(54,78,91)},
+        [3] = {Name="BeachfrontMansion", Width=70, Depth=54, Height=26, Wall=Color3.fromRGB(245,239,224), Roof=Color3.fromRGB(42,57,76)},
+        [4] = {Name="MegaMansion", Width=78, Depth=58, Height=30, Wall=Color3.fromRGB(232,235,232), Roof=Color3.fromRGB(34,45,62)},
+    }
+    local level = math.clamp(tonumber(tier) or 1, 1, 4)
+    local style = styles[level]
+    local w, d, h = style.Width, style.Depth, style.Height
     local house = Instance.new("Model")
-    house.Name = "StarterHome"
+    house.Name = style.Name
+    house:SetAttribute("HomeTier", level)
     house.Parent = plot
-    makePart(house, "Floor", Vector3.new(52, 1, 42), origin + Vector3.new(0, 3, -22), Color3.fromRGB(224, 220, 207))
-    makePart(house, "BackWall", Vector3.new(52, 18, 2), origin + Vector3.new(0, 12, -43), Color3.fromRGB(238, 238, 232))
-    makePart(house, "LeftWall", Vector3.new(2, 18, 42), origin + Vector3.new(-26, 12, -22), Color3.fromRGB(238, 238, 232))
-    makePart(house, "RightWall", Vector3.new(2, 18, 42), origin + Vector3.new(26, 12, -22), Color3.fromRGB(238, 238, 232))
-    makePart(house, "FrontLeft", Vector3.new(17, 18, 2), origin + Vector3.new(-17.5, 12, -1), Color3.fromRGB(238, 238, 232))
-    makePart(house, "FrontRight", Vector3.new(17, 18, 2), origin + Vector3.new(17.5, 12, -1), Color3.fromRGB(238, 238, 232))
-    makePart(house, "Roof", Vector3.new(58, 2, 48), origin + Vector3.new(0, 22, -22), Color3.fromRGB(48, 57, 76))
-    makePart(house, "Door", Vector3.new(8, 13, 1), origin + Vector3.new(0, 9.5, -0.5), Color3.fromRGB(118, 83, 60))
-    makePart(house, "WindowLeft", Vector3.new(9, 8, 1), origin + Vector3.new(-16, 14, -0.2), Color3.fromRGB(104, 191, 218), Enum.Material.Glass)
-    makePart(house, "WindowRight", Vector3.new(9, 8, 1), origin + Vector3.new(16, 14, -0.2), Color3.fromRGB(104, 191, 218), Enum.Material.Glass)
+    makePart(house,"Floor",Vector3.new(w,1,d),origin+Vector3.new(0,3,-22),Color3.fromRGB(224,220,207))
+    makePart(house,"BackWall",Vector3.new(w,h,2),origin+Vector3.new(0,3+h/2,-22-d/2),style.Wall)
+    makePart(house,"LeftWall",Vector3.new(2,h,d),origin+Vector3.new(-w/2,3+h/2,-22),style.Wall)
+    makePart(house,"RightWall",Vector3.new(2,h,d),origin+Vector3.new(w/2,3+h/2,-22),style.Wall)
+    makePart(house,"FrontLeft",Vector3.new(w*0.34,h,2),origin+Vector3.new(-w*0.33,3+h/2,-22+d/2),style.Wall)
+    makePart(house,"FrontRight",Vector3.new(w*0.34,h,2),origin+Vector3.new(w*0.33,3+h/2,-22+d/2),style.Wall)
+    makePart(house,"Roof",Vector3.new(w+6,2,d+6),origin+Vector3.new(0,4+h,-22),style.Roof)
+    makePart(house,"Door",Vector3.new(8,math.min(15,h-2),1),origin+Vector3.new(0,3+math.min(15,h-2)/2,-22+d/2+0.6),Color3.fromRGB(118,83,60))
+    for _,side in ipairs({-1,1}) do
+        makePart(house,"Window",Vector3.new(9,8,0.5),origin+Vector3.new(side*w*0.29,3+h*0.65,-22+d/2+0.7),Color3.fromRGB(104,191,218),Enum.Material.Glass)
+    end
+    if level>=2 then makePart(house,"Balcony",Vector3.new(w*0.48,1,8),origin+Vector3.new(0,15,-22+d/2+6),Color3.fromRGB(205,205,195),Enum.Material.Concrete) end
+    if level>=3 then
+        makePart(house,"PoolDeck",Vector3.new(22,1,14),origin+Vector3.new(w/2+7,1.5,-18),Color3.fromRGB(225,220,205),Enum.Material.Concrete)
+        local pool=makePart(house,"PrivatePool",Vector3.new(18,1,10),origin+Vector3.new(w/2+7,2.2,-18),Color3.fromRGB(64,190,220),Enum.Material.Glass)
+        pool.Transparency=0.25; pool.CanCollide=false
+    end
+    return house
+end
+
+local function upgradeHouse(player, tier)
+    local index=player:GetAttribute("PlotIndex")
+    local info=index and plotModels[index]
+    if not info then return end
+    for _,name in ipairs({"StarterHome","LuxuryVilla","BeachfrontMansion","MegaMansion"}) do
+        local old=info.Model:FindFirstChild(name)
+        if old then old:Destroy() end
+    end
+    createStarterHouse(info.Model,info.Origin,tier)
 end
 
 local function createCoastalScenery(parent, origin, index)
@@ -120,7 +154,7 @@ local function makePlot(index)
     makePart(model, "Ground", Config.PlotSize, origin + Vector3.new(0, 0, 0), Color3.fromRGB(83, 155, 102), Enum.Material.Grass)
     createCoastalScenery(model, origin, index)
     makePart(model, "Driveway", Vector3.new(30, 0.4, 24), origin + Vector3.new(0, 1.2, 57), Color3.fromRGB(105, 108, 112), Enum.Material.Concrete)
-    createStarterHouse(model, origin)
+    createStarterHouse(model, origin, 1)
     local sign = makePart(model, "PlotSign", Vector3.new(16, 8, 1), origin + Vector3.new(0, 7, 70), Color3.fromRGB(32, 43, 62))
     sign.CanCollide = false
     local gui = Instance.new("BillboardGui")
@@ -268,7 +302,7 @@ local function assignPlot(player)
 end
 
 local function loadData(player)
-    local data = { Coins = Config.StartingCoins, Popularity = 0, Placed = {}, Inventory = {}, LastDaily = 0 }
+    local data = { Coins = Config.StartingCoins, Popularity = 0, Placed = {}, Inventory = {}, LastDaily = 0, HomeTier = 1 }
     local ok, saved = pcall(function() return store:GetAsync("u_" .. player.UserId) end)
     if ok and type(saved) == "table" then
         data.Coins = tonumber(saved.Coins) or Config.StartingCoins
@@ -276,6 +310,7 @@ local function loadData(player)
         data.Placed = type(saved.Placed) == "table" and saved.Placed or {}
         data.Inventory = type(saved.Inventory) == "table" and saved.Inventory or {}
         data.LastDaily = tonumber(saved.LastDaily) or 0
+        data.HomeTier = math.clamp(tonumber(saved.HomeTier) or 1, 1, 4)
     end
     playerData[player.UserId] = data
     local leaderstats = Instance.new("Folder")
@@ -323,6 +358,89 @@ local function vehiclePart(model, name, size, localCFrame, color, material, shap
     part.CFrame = localCFrame
     part.Parent = model
     return part
+end
+
+local function restorePlacedItems(player)
+    local data=playerData[player.UserId]
+    local index=player:GetAttribute("PlotIndex")
+    local info=index and plotModels[index]
+    if not data or not info then return end
+    local folder=Instance.new("Folder"); folder.Name="PlacedItems"; folder.Parent=info.Model
+    for _,record in ipairs(data.Placed or {}) do
+        local item=Config.BuildItems[record.Name]
+        if item and type(record.X)=="number" and type(record.Y)=="number" and type(record.Z)=="number" then
+            local part=makePart(folder,record.Name,item.Size,info.Origin+Vector3.new(record.X,record.Y,record.Z),item.Color,record.Name=="Pool" and Enum.Material.Glass or Enum.Material.SmoothPlastic)
+            part:SetAttribute("OwnerUserId",player.UserId); part:SetAttribute("ItemName",record.Name); part:SetAttribute("Cost",item.Cost)
+            part.Orientation=Vector3.new(0,math.clamp(tonumber(record.Rotation) or 0,0,3)*90,0)
+            if record.Name=="Pool" or record.Name=="HotTub" then part.Transparency=0.28; part.CanCollide=true end
+        end
+    end
+end
+
+local function buildOwnedVehicle(player, vehicleName)
+    local origin=getPlotOrigin(player)
+    local data=playerData[player.UserId]
+    if not origin or not data or (data.Inventory[vehicleName] or 0)<1 then notify:FireClient(player,"You need to own this vehicle first."); return end
+    local kinds={JetSki="JetSki",Speedboat="Boat",Sailboat="Boat",PartyCatamaran="Boat",LuxuryYacht="Yacht",SuperYacht="Yacht"}
+    local kind=kinds[vehicleName]
+    if not kind then return end
+    if activeVehicles[player.UserId] then activeVehicles[player.UserId]:Destroy() end
+    local model=Instance.new("Model"); model.Name="Owned_"..vehicleName; model:SetAttribute("OwnerUserId",player.UserId); model.Parent=workspace
+    local size=kind=="JetSki" and Vector3.new(4,1.5,8) or Vector3.new(10,2,kind=="Yacht" and 28 or 18)
+    local root=vehiclePart(model,"Chassis",size,CFrame.new(),kind=="JetSki" and Color3.fromRGB(245,125,55) or Color3.fromRGB(35,105,145),Enum.Material.Metal)
+    model.PrimaryPart=root
+    if kind=="JetSki" then
+        vehiclePart(model,"SeatBack",Vector3.new(2,1.5,2),CFrame.new(0,1.2,1),Color3.fromRGB(35,39,45),Enum.Material.Leather)
+        vehiclePart(model,"Handlebars",Vector3.new(3,0.25,0.25),CFrame.new(0,1.5,-2),Color3.fromRGB(40,43,48),Enum.Material.Metal)
+    else
+        vehiclePart(model,"Deck",Vector3.new(size.X-2,0.6,size.Z*0.55),CFrame.new(0,1.2,2),Color3.fromRGB(236,225,202),Enum.Material.WoodPlanks)
+        vehiclePart(model,"Cabin",Vector3.new(6,3.5,6),CFrame.new(0,3,-3),Color3.fromRGB(239,241,235),Enum.Material.SmoothPlastic)
+    end
+    local seat=Instance.new("VehicleSeat"); seat.Name="DriverSeat"; seat.Size=Vector3.new(2,1,2); seat.CFrame=CFrame.new(0,2.2,0); seat.Anchored=true; seat.CanCollide=false; seat.Parent=model
+    local weld=Instance.new("WeldConstraint"); weld.Part0=root; weld.Part1=seat; weld.Parent=seat
+    local spawn=kind=="JetSki" and origin+Vector3.new(0,2,190) or origin+Vector3.new(0,2,190)
+    model:PivotTo(CFrame.new(spawn)); activeVehicles[player.UserId]=model
+    task.spawn(function()
+        while model.Parent and activeVehicles[player.UserId]==model do
+            local humanoid=seat.Occupant
+            if humanoid then
+                local driver=humanoid.Parent and Players:GetPlayerFromCharacter(humanoid.Parent)
+                if driver~=player then humanoid.Sit=false
+                else
+                    local speed=kind=="JetSki" and 1.05 or 0.72
+                    local pivot=model:GetPivot()
+                    local yaw=-seat.SteerFloat*0.035
+                    local moved=pivot*CFrame.Angles(0,yaw,0)*CFrame.new(0,0,-seat.ThrottleFloat*speed)
+                    model:PivotTo(CFrame.new(moved.Position.X,spawn.Y,moved.Position.Z)*(moved-moved.Position))
+                end
+            end
+            task.wait(0.03)
+        end
+    end)
+    notify:FireClient(player,vehicleName.." spawned. Sit in the driver seat to drive.")
+end
+
+local function spawnPetForPlayer(player, petName)
+    local data=playerData[player.UserId]
+    local character=player.Character
+    local root=character and character:FindFirstChild("HumanoidRootPart")
+    if not data or not root or (data.Inventory[petName] or 0)<1 then notify:FireClient(player,"You need to own that pet first."); return end
+    if activePets[player.UserId] then activePets[player.UserId]:Destroy() end
+    local colors={GoldenRetriever=Color3.fromRGB(194,151,82),Cat=Color3.fromRGB(95,95,105),Parrot=Color3.fromRGB(55,185,110),Turtle=Color3.fromRGB(75,145,95),Dolphin=Color3.fromRGB(90,175,205)}
+    local color=colors[petName] or Color3.fromRGB(180,180,180)
+    local pet=Instance.new("Model"); pet.Name="Pet_"..petName; pet.Parent=workspace
+    local body=vehiclePart(pet,"Body",Vector3.new(2.5,1.7,3),CFrame.new(),color,Enum.Material.SmoothPlastic); pet.PrimaryPart=body
+    vehiclePart(pet,"Head",Vector3.new(1.6,1.5,1.5),CFrame.new(0,0.7,-1.7),color,Enum.Material.SmoothPlastic)
+    for _,x in ipairs({-0.4,0.4}) do vehiclePart(pet,"Eye",Vector3.new(0.2,0.2,0.2),CFrame.new(x,1,-2.35),Color3.new(0,0,0),Enum.Material.Neon) end
+    pet:PivotTo(root.CFrame*CFrame.new(3,-2,3)); activePets[player.UserId]=pet
+    task.spawn(function()
+        while pet.Parent and activePets[player.UserId]==pet and player.Parent do
+            local char=player.Character; local hrp=char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then pet:PivotTo(pet:GetPivot():Lerp(hrp.CFrame*CFrame.new(3,-2,3),0.16)) end
+            task.wait(0.05)
+        end
+    end)
+    notify:FireClient(player,petName.." is following you.")
 end
 
 local function buildAICar(parent, name, bodyColor)
@@ -516,7 +634,16 @@ purchaseItem.OnServerEvent:Connect(function(player, itemName)
     end
     stats.Coins.Value -= item.Cost
     data.Inventory[itemName] = owned + 1
-    notify:FireClient(player, "Purchased " .. itemName .. "! It is now in your inventory.")
+    local homeTiers = { LuxuryVilla = 2, BeachfrontMansion = 3, MegaMansion = 4 }
+    if homeTiers[itemName] then
+        data.HomeTier = math.max(data.HomeTier or 1, homeTiers[itemName])
+        upgradeHouse(player, data.HomeTier)
+        notify:FireClient(player, "Your home has been upgraded to " .. itemName .. "!")
+    elseif item.Category == "Pets" then
+        spawnPetForPlayer(player, itemName)
+    else
+        notify:FireClient(player, "Purchased " .. itemName .. "! It is now in your inventory.")
+    end
 end)
 
 claimDaily.OnServerEvent:Connect(function(player)
@@ -584,7 +711,7 @@ partyAction.OnServerEvent:Connect(function(player, action)
     partyActive[player.UserId] = true
     spawnPartyTraffic(player)
     local guests = math.min(Config.MaxPartyGuests, 4 + math.floor((player.leaderstats.Popularity.Value or 0) / 10))
-    for i = 1, guests do task.spawn(spawnGuest, player, i) end
+    for i = 1, guests do task.delay(i * 1.2, function() spawnGuest(player, i) end) end
     notify:FireClient(player, packageName and ("Your " .. packageName .. " is underway! Guests are arriving.") or "Your party has started! Guests are arriving.")
     task.delay(Config.PartyDuration, function()
         if not partyActive[player.UserId] then return end
@@ -603,6 +730,13 @@ partyAction.OnServerEvent:Connect(function(player, action)
     end)
 end)
 
+spawnVehicle.OnServerEvent:Connect(function(player, vehicleName)
+    if type(vehicleName) == "string" then buildOwnedVehicle(player, vehicleName) end
+end)
+summonPet.OnServerEvent:Connect(function(player, petName)
+    if type(petName) == "string" then spawnPetForPlayer(player, petName) end
+end)
+
 getState.OnServerInvoke = function(player)
     local data = playerData[player.UserId] or {}
     return { Coins = data.Coins or Config.StartingCoins, Popularity = data.Popularity or 0, PlotIndex = player:GetAttribute("PlotIndex"), Inventory = data.Inventory or {}, ShopItems = Config.ShopItems }
@@ -611,6 +745,10 @@ end
 Players.PlayerAdded:Connect(function(player)
     loadData(player)
     local index = assignPlot(player)
+    if index then
+        upgradeHouse(player, playerData[player.UserId].HomeTier or 1)
+        restorePlacedItems(player)
+    end
     player.CharacterAdded:Connect(function(character)
         local root = character:WaitForChild("HumanoidRootPart", 10)
         local origin = getPlotOrigin(player)
@@ -638,6 +776,10 @@ Players.PlayerRemoving:Connect(function(player)
     if traffic then traffic:Destroy() end
     partyTransport[player.UserId] = nil
     activityCooldown[player.UserId] = nil
+    if activeVehicles[player.UserId] then activeVehicles[player.UserId]:Destroy() end
+    activeVehicles[player.UserId] = nil
+    if activePets[player.UserId] then activePets[player.UserId]:Destroy() end
+    activePets[player.UserId] = nil
     playerData[player.UserId] = nil
 end)
 
