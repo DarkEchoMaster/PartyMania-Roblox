@@ -762,6 +762,17 @@ Players.PlayerAdded:Connect(function(player)
         local root = character:WaitForChild("HumanoidRootPart", 10)
         local origin = getPlotOrigin(player)
         if root and origin then root.CFrame = CFrame.new(origin + Vector3.new(0, 6, 62)) end
+        task.delay(1, function()
+            local data = playerData[player.UserId]
+            if data and data.Inventory then
+                for _, petName in ipairs({"GoldenRetriever","Cat","Parrot","Turtle","Dolphin"}) do
+                    if (data.Inventory[petName] or 0) > 0 then
+                        spawnPetForPlayer(player, petName)
+                        break
+                    end
+                end
+            end
+        end)
     end)
     if not index then notify:FireClient(player, "All plots are currently occupied.") end
 end)
