@@ -9,6 +9,12 @@ A multiplayer Roblox home-design and party-hosting game.
 - Individual beach access paths from each plot.
 - Player plot assignment and spawn placement.
 - Home furnishing placement with server-side plot bounds and coin checks.
+- Purchased Luxury Villa, Beachfront Mansion, and Mega Mansion tiers physically rebuild the player home.
+- Purchased personal convertible, jet ski, boats, and yachts can be spawned; a VehicleSeat provides keyboard/gamepad/mobile driving input with server-controlled movement.
+- Purchased pets can be summoned and follow their owner; an owned pet is restored after character respawn.
+- Party guests arrive from the driveway, move between social areas, attempt dance emotes, and walk back out when the party ends.
+- Saved furniture placements are reconstructed when the owner rejoins.
+- Mobile building supports touch-to-place and on-screen rotate/place controls.
 - Furniture, decor, party equipment, pools, and hot tubs.
 - Party start flow with autonomous AI guests that wander around the property and sometimes dance.
 - AI guest traffic: block-built cars drive along the neighborhood lane and park in the host driveway; a cruiser and jet ski arrive through the ocean lane.
@@ -38,4 +44,4 @@ Open `build/PartyMania.rbxlx` in Roblox Studio.
 3. Use Test → Start with at least two players to test plot assignment and multiplayer parties.
 
 ## Prototype notes
-This is an initial code foundation. The placement interface currently uses mouse targeting and needs a mobile touch placement pass. Saved placed-item records are loaded as player data but restoration into the world is a next implementation step. Shop purchases and daily reward claims are included in the saved player data. The game has not yet been runtime-tested or published.
+This is an initial code foundation. The experience is an early prototype. Vehicle handling uses scripted movement around a VehicleSeat and should be tuned in Roblox Studio; full suspension, buoyancy, and vehicle physics are future polish. Mobile touch placement is implemented but needs device testing. Furniture restoration rebuilds saved placed items from the saved records. Shop purchases and daily reward claims are included in the saved player data. The game has not yet been runtime-tested or published.
