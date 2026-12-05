@@ -242,8 +242,10 @@ Players.PlayerRemoving:Connect(function(player)
         local info = plotModels[index]
         if info then
             info.Sign.Text = "AVAILABLE HOME"
-            info.Model:FindFirstChild("PartyGuests")?.Destroy()
-            info.Model:FindFirstChild("PlacedItems")?.Destroy()
+            local guestsFolder = info.Model:FindFirstChild("PartyGuests")
+            if guestsFolder then guestsFolder:Destroy() end
+            local placedFolder = info.Model:FindFirstChild("PlacedItems")
+            if placedFolder then placedFolder:Destroy() end
         end
     end
     partyActive[player.UserId] = nil
