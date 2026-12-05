@@ -3,7 +3,8 @@
 A multiplayer Roblox home-design and party-hosting game.
 
 ## First playable foundation
-- Eight neighborhood plots with starter homes.
+- Eight beachfront neighborhood plots with starter homes.
+- Sandy beaches, shallow turquoise water, deeper ocean, palm trees, beach rocks, grassy headlands, and layered cliffs.
 - Player plot assignment and spawn placement.
 - Home furnishing placement with server-side plot bounds and coin checks.
 - Furniture, decor, party equipment, pools, and hot tubs.
