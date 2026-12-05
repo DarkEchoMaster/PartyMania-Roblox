@@ -6,6 +6,10 @@ local remotes = ReplicatedStorage:WaitForChild("PartyManiaRemotes")
 local placeItem = remotes:WaitForChild("PlaceItem")
 local partyAction = remotes:WaitForChild("PartyAction")
 local notify = remotes:WaitForChild("Notify")
+local purchaseItem = remotes:WaitForChild("PurchaseItem")
+local claimDaily = remotes:WaitForChild("ClaimDaily")
+local beachActivity = remotes:WaitForChild("BeachActivity")
+local getState = remotes:WaitForChild("GetState")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
 
 local gui = Instance.new("ScreenGui")
@@ -84,6 +88,89 @@ for i, name in ipairs(names) do
         heading.Text = "PLACE: " .. string.upper(name) .. "  (R ROTATES)"
     end)
 end
+
+local shopButton = makeButton(gui, "LIFESTYLE SHOP", UDim2.fromOffset(150, 42), UDim2.new(0, 20, 0, 82), Color3.fromRGB(37, 128, 143))
+local dailyButton = makeButton(gui, "DAILY +250", UDim2.fromOffset(150, 42), UDim2.new(0, 20, 0, 132), Color3.fromRGB(173, 125, 54))
+local activityButton = makeButton(gui, "BEACH ACTIVITY", UDim2.fromOffset(150, 42), UDim2.new(0, 20, 0, 182), Color3.fromRGB(63, 133, 94))
+
+local shopPanel = Instance.new("Frame")
+shopPanel.Size = UDim2.new(0, 340, 0, 440)
+shopPanel.Position = UDim2.new(0.5, -170, 0.5, -220)
+shopPanel.BackgroundColor3 = Color3.fromRGB(17, 25, 43)
+shopPanel.Visible = false
+shopPanel.Parent = gui
+round(shopPanel, 14)
+
+local shopTitle = Instance.new("TextLabel")
+shopTitle.Size = UDim2.new(1, -60, 0, 42)
+shopTitle.Position = UDim2.fromOffset(14, 5)
+shopTitle.BackgroundTransparency = 1
+shopTitle.Text = "LIFESTYLE SHOP"
+shopTitle.TextColor3 = Color3.fromRGB(255, 205, 110)
+shopTitle.Font = Enum.Font.GothamBold
+shopTitle.TextSize = 19
+shopTitle.TextXAlignment = Enum.TextXAlignment.Left
+shopTitle.Parent = shopPanel
+
+local closeShop = makeButton(shopPanel, "X", UDim2.fromOffset(34, 32), UDim2.new(1, -45, 0, 9), Color3.fromRGB(115, 54, 65))
+local shopScroll = Instance.new("ScrollingFrame")
+shopScroll.Size = UDim2.new(1, -20, 1, -60)
+shopScroll.Position = UDim2.fromOffset(10, 50)
+shopScroll.BackgroundTransparency = 1
+shopScroll.BorderSizePixel = 0
+shopScroll.ScrollBarThickness = 6
+shopScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+shopScroll.Parent = shopPanel
+local shopLayout = Instance.new("UIListLayout")
+shopLayout.Padding = UDim.new(0, 6)
+shopLayout.SortOrder = Enum.SortOrder.LayoutOrder
+shopLayout.Parent = shopScroll
+
+local function refreshShop()
+    local ok, state = pcall(function() return getState:InvokeServer() end)
+    if not ok or type(state) ~= "table" then return end
+    for _, child in ipairs(shopScroll:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    local catalog = state.ShopItems or {}
+    local namesInShop = {}
+    for name in pairs(catalog) do table.insert(namesInShop, name) end
+    table.sort(namesInShop)
+    for index, name in ipairs(namesInShop) do
+        local item = catalog[name]
+        local owned = (state.Inventory and state.Inventory[name]) or 0
+        local oneTime = item.Category ~= "Drinks" and item.Category ~= "Food" and item.Category ~= "Parties"
+        local label = name .. "  •  " .. item.Cost .. " coins"
+        if oneTime and owned > 0 then
+            label = name .. "  •  OWNED"
+        elseif owned > 0 then
+            label = label .. "  •  x" .. owned
+        end
+        local button = makeButton(shopScroll, label, UDim2.new(1, -8, 0, 42), UDim2.new(), Color3.fromRGB(40, 57, 78))
+        button.LayoutOrder = index
+        button.TextSize = 12
+        button.MouseButton1Click:Connect(function()
+            if oneTime and owned > 0 then
+                toast.Text = name .. " is already in your inventory."
+                toast.Visible = true
+                return
+            end
+            purchaseItem:FireServer(name)
+            task.delay(0.25, refreshShop)
+        end)
+    end
+    task.defer(function()
+        shopScroll.CanvasSize = UDim2.new(0, 0, 0, shopLayout.AbsoluteContentSize.Y + 8)
+    end)
+end
+
+shopButton.MouseButton1Click:Connect(function()
+    shopPanel.Visible = not shopPanel.Visible
+    if shopPanel.Visible then refreshShop() end
+end)
+closeShop.MouseButton1Click:Connect(function() shopPanel.Visible = false end)
+dailyButton.MouseButton1Click:Connect(function() claimDaily:FireServer() end)
+activityButton.MouseButton1Click:Connect(function() beachActivity:FireServer("ShellHunt") end)
 
 buildButton.MouseButton1Click:Connect(function()
     panel.Visible = not panel.Visible
