@@ -11,8 +11,11 @@ A multiplayer Roblox home-design and party-hosting game.
 - Home furnishing placement with server-side plot bounds and coin checks.
 - Furniture, decor, party equipment, pools, and hot tubs.
 - Party start flow with autonomous AI guests that wander around the property and sometimes dance.
+- AI guest traffic: block-built cars drive along the neighborhood lane and park in the host driveway; a cruiser and jet ski arrive through the ocean lane.
+- Party traffic is scoped to the host's active party and is cleaned up when the party ends or the host leaves.
+- A continuous neighborhood road links the plot driveways.
 - Coins and popularity leaderstats.
-- DataStore persistence for player currency, popularity, and placed-item records.
+- DataStore persistence for player currency, popularity, inventory, daily reward claim, and placed-item records.
 
 ## Project structure
 - `src/shared/GameConfig.lua` — economy, plot settings, and build catalog.
@@ -35,4 +38,4 @@ Open `build/PartyMania.rbxlx` in Roblox Studio.
 3. Use Test → Start with at least two players to test plot assignment and multiplayer parties.
 
 ## Prototype notes
-This is an initial code foundation. The placement interface currently uses mouse targeting and needs a mobile touch placement pass. Saved placed-item records are loaded as player data but restoration into the world is a next implementation step. The game has not yet been runtime-tested or published.
+This is an initial code foundation. The placement interface currently uses mouse targeting and needs a mobile touch placement pass. Saved placed-item records are loaded as player data but restoration into the world is a next implementation step. Shop purchases and daily reward claims are included in the saved player data. The game has not yet been runtime-tested or published.
