@@ -412,18 +412,39 @@ partyAction.OnServerEvent:Connect(function(player, action)
     if action ~= "StartParty" or partyActive[player.UserId] then return end
     local origin = getPlotOrigin(player)
     if not origin then return end
+    local data = playerData[player.UserId]
+    local packageRewards = {
+        BeachHangout = 250,
+        PoolParty = 600,
+        BirthdayParty = 900,
+        YachtParty = 1600,
+        MansionParty = 3000,
+        BeachFestival = 6000,
+    }
+    local packageName
+    if data and data.Inventory then
+        for _, name in ipairs({"BeachFestival", "MansionParty", "YachtParty", "BirthdayParty", "PoolParty", "BeachHangout"}) do
+            if (data.Inventory[name] or 0) > 0 then
+                packageName = name
+                data.Inventory[name] -= 1
+                break
+            end
+        end
+    end
     partyActive[player.UserId] = true
     local guests = math.min(Config.MaxPartyGuests, 4 + math.floor((player.leaderstats.Popularity.Value or 0) / 10))
     for i = 1, guests do task.spawn(spawnGuest, player, i) end
-    notify:FireClient(player, "Your party has started! Guests are arriving.")
+    notify:FireClient(player, packageName and ("Your " .. packageName .. " is underway! Guests are arriving.") or "Your party has started! Guests are arriving.")
     task.delay(Config.PartyDuration, function()
         if not partyActive[player.UserId] then return end
         partyActive[player.UserId] = nil
         local stats = player:FindFirstChild("leaderstats")
         if stats then
-            stats.Coins.Value += 250
+            local bonus = packageName and (packageRewards[packageName] or 0) or 0
+            local reward = 250 + bonus
+            stats.Coins.Value += reward
             stats.Popularity.Value += 5
-            notify:FireClient(player, "Party complete! +250 coins and +5 popularity.")
+            notify:FireClient(player, "Party complete! +" .. reward .. " coins and +5 popularity.")
         end
     end)
 end)
