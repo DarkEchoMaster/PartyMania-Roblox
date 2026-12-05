@@ -337,8 +337,8 @@ local function buildAICar(parent, name, bodyColor)
     vehiclePart(model, "RearBumper", Vector3.new(9.2, 0.7, 0.8), CFrame.new(0, -0.35, 7.6), Color3.fromRGB(45, 48, 52), Enum.Material.Metal)
     for _, x in ipairs({-4.7, 4.7}) do
         for _, z in ipairs({-4.8, 4.8}) do
-            local wheel = vehiclePart(model, "Wheel", Vector3.new(3.2, 1.2, 3.2),
-                CFrame.new(x, -1, z) * CFrame.Angles(0, 0, math.rad(90)),
+            vehiclePart(model, "Wheel", Vector3.new(1.2, 3.2, 3.2),
+                CFrame.new(x, -1, z),
                 Color3.fromRGB(32, 34, 38), Enum.Material.Rubber, Enum.PartType.Cylinder)
         end
     end
@@ -404,13 +404,13 @@ local function spawnPartyTraffic(player)
     for index = 1, Config.AITraffic.CarsPerParty do
         local side = index == 1 and -1 or 1
         local car = buildAICar(trafficFolder, "GuestCar_" .. index, carColors[index] or Color3.fromRGB(80, 145, 115))
-        local start = origin + Vector3.new(side * 105, 3, 72)
+        local start = origin + Vector3.new(side * 105, 4.1, 72)
         car:PivotTo(CFrame.new(start))
         local parkX = side * (index == 1 and 7 or 0)
         local route = {
             start,
-            origin + Vector3.new(side * 38, 3, 72),
-            origin + Vector3.new(parkX, 3, 57),
+            origin + Vector3.new(side * 38, 4.1, 72),
+            origin + Vector3.new(parkX, 4.1, 57),
         }
         task.spawn(moveVehicle, car, route, Config.AITraffic.CarSpeed)
     end
