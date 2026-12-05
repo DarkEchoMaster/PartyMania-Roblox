@@ -232,6 +232,26 @@ local function createCommunityResort()
     dance.Transparency = 0.12
 end
 
+-- A continuous neighborhood lane connects each driveway to the coastal road.
+local function createNeighborhoodRoad()
+    local centerX = ((Config.PlotCount - 1) * Config.PlotSpacing) / 2
+    local road = makePart(folder, "NeighborhoodRoad",
+        Vector3.new(Config.PlotCount * Config.PlotSpacing + 24, 0.6, 10),
+        Vector3.new(centerX, 1.15, 72),
+        Color3.fromRGB(66, 70, 76), Enum.Material.Asphalt)
+    road.CanCollide = true
+    for index = 1, Config.PlotCount do
+        local origin = plotModels[index].Origin
+        for _, xOffset in ipairs({-10, 10}) do
+            local marking = makePart(folder, "RoadMarking",
+                Vector3.new(1, 0.08, 3), origin + Vector3.new(xOffset, 1.48, 72),
+                Color3.fromRGB(236, 222, 170), Enum.Material.Neon)
+            marking.CanCollide = false
+        end
+    end
+end
+
+createNeighborhoodRoad()
 createBeachAccessPaths()
 createCommunityResort()
 
@@ -285,6 +305,136 @@ end
 local function getPlotOrigin(player)
     local index = player:GetAttribute("PlotIndex")
     return index and plotModels[index] and plotModels[index].Origin
+end
+
+local partyTransport = {}
+
+local function vehiclePart(model, name, size, localCFrame, color, material, shape)
+    local part = Instance.new("Part")
+    part.Name = name
+    part.Size = size
+    part.Color = color
+    part.Material = material or Enum.Material.SmoothPlastic
+    part.Anchored = true
+    part.CanCollide = false
+    part.TopSurface = Enum.SurfaceType.Smooth
+    part.BottomSurface = Enum.SurfaceType.Smooth
+    if shape then part.Shape = shape end
+    part.CFrame = localCFrame
+    part.Parent = model
+    return part
+end
+
+local function buildAICar(parent, name, bodyColor)
+    local model = Instance.new("Model")
+    model.Name = name
+    model.Parent = parent
+    local root = vehiclePart(model, "Chassis", Vector3.new(9, 2, 15), CFrame.new(0, 0, 0), bodyColor, Enum.Material.Metal)
+    model.PrimaryPart = root
+    vehiclePart(model, "Cabin", Vector3.new(7, 3.2, 7), CFrame.new(0, 2.3, -1), Color3.fromRGB(130, 194, 210), Enum.Material.Glass)
+    vehiclePart(model, "Roof", Vector3.new(7.2, 0.5, 7.2), CFrame.new(0, 4.1, -1), bodyColor, Enum.Material.Metal)
+    vehiclePart(model, "FrontBumper", Vector3.new(9.2, 0.7, 0.8), CFrame.new(0, -0.35, -7.6), Color3.fromRGB(45, 48, 52), Enum.Material.Metal)
+    vehiclePart(model, "RearBumper", Vector3.new(9.2, 0.7, 0.8), CFrame.new(0, -0.35, 7.6), Color3.fromRGB(45, 48, 52), Enum.Material.Metal)
+    for _, x in ipairs({-4.7, 4.7}) do
+        for _, z in ipairs({-4.8, 4.8}) do
+            local wheel = vehiclePart(model, "Wheel", Vector3.new(3.2, 1.2, 3.2),
+                CFrame.new(x, -1, z) * CFrame.Angles(0, 0, math.rad(90)),
+                Color3.fromRGB(32, 34, 38), Enum.Material.Rubber, Enum.PartType.Cylinder)
+        end
+    end
+    for _, x in ipairs({-3, 3}) do
+        vehiclePart(model, "Headlight", Vector3.new(1.4, 0.8, 0.25), CFrame.new(x, 0.1, -7.65), Color3.fromRGB(255, 239, 170), Enum.Material.Neon)
+    end
+    return model
+end
+
+local function buildAIBoat(parent, name, jetSki)
+    local model = Instance.new("Model")
+    model.Name = name
+    model.Parent = parent
+    local hullSize = jetSki and Vector3.new(4, 1.5, 8) or Vector3.new(10, 2, 18)
+    local hullColor = jetSki and Color3.fromRGB(246, 126, 58) or Color3.fromRGB(35, 105, 145)
+    local root = vehiclePart(model, "Hull", hullSize, CFrame.new(0, 0, 0), hullColor, Enum.Material.Metal)
+    model.PrimaryPart = root
+    if jetSki then
+        vehiclePart(model, "Seat", Vector3.new(2.4, 1, 2.8), CFrame.new(0, 1.1, 0.8), Color3.fromRGB(35, 39, 45), Enum.Material.Leather)
+        vehiclePart(model, "Handlebars", Vector3.new(3.2, 0.25, 0.25), CFrame.new(0, 1.6, -2.2), Color3.fromRGB(40, 43, 48), Enum.Material.Metal)
+    else
+        vehiclePart(model, "Deck", Vector3.new(8, 0.6, 10), CFrame.new(0, 1.2, 1.5), Color3.fromRGB(236, 225, 202), Enum.Material.WoodPlanks)
+        vehiclePart(model, "Cabin", Vector3.new(6, 3.5, 5), CFrame.new(0, 3.1, -2.5), Color3.fromRGB(239, 241, 235), Enum.Material.SmoothPlastic)
+        vehiclePart(model, "Windshield", Vector3.new(5.4, 2, 0.2), CFrame.new(0, 3.4, -5.1), Color3.fromRGB(111, 190, 211), Enum.Material.Glass)
+        vehiclePart(model, "Canopy", Vector3.new(7, 0.5, 6), CFrame.new(0, 5, -2.5), Color3.fromRGB(36, 61, 83), Enum.Material.SmoothPlastic)
+    end
+    return model
+end
+
+local function moveVehicle(model, waypoints, speed)
+    for index = 1, #waypoints - 1 do
+        local from = waypoints[index]
+        local to = waypoints[index + 1]
+        local distance = (to - from).Magnitude
+        local steps = math.max(1, math.ceil(distance / 1.8))
+        for step = 1, steps do
+            if not model.Parent or not model.PrimaryPart then return end
+            local alpha = step / steps
+            local position = from:Lerp(to, alpha)
+            local direction = (to - from)
+            if direction.Magnitude > 0 then
+                model:PivotTo(CFrame.lookAt(position, position + direction.Unit))
+            end
+            task.wait(math.max(0.025, 1.8 / speed))
+        end
+    end
+end
+
+local function spawnPartyTraffic(player)
+    local origin = getPlotOrigin(player)
+    if not origin then return end
+    local trafficFolder = Instance.new("Folder")
+    trafficFolder.Name = "PartyTraffic_" .. player.UserId
+    trafficFolder.Parent = workspace:FindFirstChild("AITransport") or workspace
+    partyTransport[player.UserId] = trafficFolder
+
+    -- Cars approach along the neighborhood lane, turn into the driveway, and park.
+    local carColors = {
+        Color3.fromRGB(55, 112, 180),
+        Color3.fromRGB(190, 75, 65),
+        Color3.fromRGB(225, 190, 75),
+    }
+    for index = 1, Config.AITraffic.CarsPerParty do
+        local side = index == 1 and -1 or 1
+        local car = buildAICar(trafficFolder, "GuestCar_" .. index, carColors[index] or Color3.fromRGB(80, 145, 115))
+        local start = origin + Vector3.new(side * 105, 3, 72)
+        car:PivotTo(CFrame.new(start))
+        local parkX = side * (index == 1 and 7 or 0)
+        local route = {
+            start,
+            origin + Vector3.new(side * 38, 3, 72),
+            origin + Vector3.new(parkX, 3, 57),
+        }
+        task.spawn(moveVehicle, car, route, Config.AITraffic.CarSpeed)
+    end
+
+    -- A small cruiser and a jet ski arrive through the ocean lane and idle offshore.
+    local boat = buildAIBoat(trafficFolder, "GuestCruiser", false)
+    local boatStart = origin + Vector3.new(-92, 1.5, 275)
+    boat:PivotTo(CFrame.new(boatStart))
+    task.spawn(moveVehicle, boat, {
+        boatStart,
+        origin + Vector3.new(-68, 1.5, 235),
+        origin + Vector3.new(-28, 1.5, 198),
+        origin + Vector3.new(-25, 1.5, 184),
+    }, Config.AITraffic.BoatSpeed)
+
+    local jetSki = buildAIBoat(trafficFolder, "GuestJetSki", true)
+    local jetStart = origin + Vector3.new(92, 1.5, 285)
+    jetSki:PivotTo(CFrame.new(jetStart))
+    task.spawn(moveVehicle, jetSki, {
+        jetStart,
+        origin + Vector3.new(72, 1.5, 245),
+        origin + Vector3.new(34, 1.5, 205),
+        origin + Vector3.new(22, 1.5, 184),
+    }, Config.AITraffic.JetSkiSpeed)
 end
 
 local function spawnGuest(player, index)
@@ -432,12 +582,16 @@ partyAction.OnServerEvent:Connect(function(player, action)
         end
     end
     partyActive[player.UserId] = true
+    spawnPartyTraffic(player)
     local guests = math.min(Config.MaxPartyGuests, 4 + math.floor((player.leaderstats.Popularity.Value or 0) / 10))
     for i = 1, guests do task.spawn(spawnGuest, player, i) end
     notify:FireClient(player, packageName and ("Your " .. packageName .. " is underway! Guests are arriving.") or "Your party has started! Guests are arriving.")
     task.delay(Config.PartyDuration, function()
         if not partyActive[player.UserId] then return end
         partyActive[player.UserId] = nil
+        local traffic = partyTransport[player.UserId]
+        if traffic then traffic:Destroy() end
+        partyTransport[player.UserId] = nil
         local stats = player:FindFirstChild("leaderstats")
         if stats then
             local bonus = packageName and (packageRewards[packageName] or 0) or 0
@@ -480,6 +634,9 @@ Players.PlayerRemoving:Connect(function(player)
         end
     end
     partyActive[player.UserId] = nil
+    local traffic = partyTransport[player.UserId]
+    if traffic then traffic:Destroy() end
+    partyTransport[player.UserId] = nil
     activityCooldown[player.UserId] = nil
     playerData[player.UserId] = nil
 end)
